@@ -39,8 +39,8 @@ MIN_DUTY = 0.45
 MOTOR_PINS = {
     'FL': (25, 26, False),   # Front Left  左前 ← 通道 1：IN1=D25、IN2=D26，馬達接 OUT1+OUT2
     'RL': (27, 13, False),   # Rear Left   左後 ← 通道 2：IN3=D27、IN4=D13，馬達接 OUT3+OUT4
-    'FR': (32, 33, False),   # Front Right 右前 ← 通道 3：IN5=D32、IN6=D33，馬達接 OUT5+OUT6
-    'RR': (18, 19, False),   # Rear Right  右後 ← 通道 4：IN7=D18、IN8=D19，馬達接 OUT7+OUT8
+    'FR': (32, 33, True),   # Front Right 右前 ← 通道 3：IN5=D32、IN6=D33，馬達接 OUT5+OUT6
+    'RR': (18, 19, True),   # Rear Right  右後 ← 通道 4：IN7=D18、IN8=D19，馬達接 OUT7+OUT8
 }
 # 為什麼選這些腳？ESP32 有些腳不能亂用：
 #   6~11：接著板子內部的 flash 記憶體，碰了會當機
