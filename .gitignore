@@ -1,0 +1,18 @@
+# 密碼、帳號（老師規定不能上傳）
+wifi_config.py
+src/mqtt_config.py
+
+# Python / uv
+__pycache__/
+*.pyc
+.venv/
+
+# 執行時產生的紀錄（要交作業時可以挑幾份放進 docs/ 當證明）
+logs/
+
+# 大檔案：影片只放壓縮檔，不放 GitHub
+video/*.mp4
+
+# 系統檔
+.DS_Store
+Thumbs.db
