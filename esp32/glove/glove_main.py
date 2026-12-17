@@ -26,7 +26,7 @@ from machine import Pin, I2C
 from mpu6050 import MPU6050
 
 # ======================= 設定區（常常要改的都在這）=======================
-CAR_MAC = 'aa:bb:cc:dd:ee:ff'   # ⚠️ 改成車子的 MAC
+CAR_MAC = 'cc:db:a7:31:0f:98'   # ⚠️ 改成車子的 MAC
 CHANNEL = 1                     # 「沒有 Wi-Fi」時用的頻道；有連上 Wi-Fi 就會改用熱點的頻道
 
 MODE = 'tank'     # 'tank'：手左右傾 = 原地轉彎（橡膠輪）；'mecanum'：左右傾 = 平移
@@ -35,7 +35,7 @@ DEAD_ANGLE = 12   # 死區：傾斜小於 12 度當作「沒傾斜」
 FULL_ANGLE = 40   # 傾斜 40 度以上 = 全速
 TURN_GAIN = 0.7   # 轉彎打七折，不然原地轉太快很難控制
 
-INVERT_PITCH = False   # 手往前傾車子卻後退 → 改 True
+INVERT_PITCH = True   # 手往前傾車子卻後退 → 改 True
 INVERT_ROLL = False    # 左右相反 → 改 True
 
 SEND_MS = 50           # 每 50 毫秒傳一次 ESP-NOW（遠小於車子 500 毫秒的失聯門檻）
