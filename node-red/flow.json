@@ -1,860 +1,905 @@
 [
-  {
-    "id": "tab_gc",
-    "type": "tab",
-    "label": "手勢控制車",
-    "disabled": false,
-    "info": "匯入後：1. 雙擊「MQTT Broker」填密碼 2. 把所有 D1234567 換成自己的學號 3. Deploy → 開 http://localhost:1880/dashboard"
-  },
-  {
-    "id": "broker",
-    "type": "mqtt-broker",
-    "name": "MQTT Broker",
-    "broker": "mqtt.clearsky.idv.tw",
-    "port": "1883",
-    "clientid": "D1234567-nodered",
-    "autoConnect": true,
-    "usetls": false,
-    "protocolVersion": "4",
-    "keepalive": "60",
-    "cleansession": true,
-    "autoUnsubscribe": true,
-    "birthTopic": "",
-    "closeTopic": "",
-    "willTopic": "",
-    "sessionExpiry": "",
-    "credentials": {}
-  },
-  {
-    "id": "ui_base",
-    "type": "ui-base",
-    "name": "手勢控制車",
-    "path": "/dashboard",
-    "appIcon": "",
-    "includeClientData": true,
-    "acceptsClientConfig": [
-      "ui-notification",
-      "ui-control"
-    ],
-    "showPathInSidebar": false,
-    "headerContent": "page",
-    "navigationStyle": "default",
-    "titleBarStyle": "default",
-    "showReconnectNotification": true,
-    "notificationDisplayTime": 1,
-    "showDisconnectNotification": true,
-    "allowInstall": false,
-    "allowDebugView": true
-  },
-  {
-    "id": "ui_theme",
-    "type": "ui-theme",
-    "name": "Default",
-    "colors": {
-      "surface": "#ffffff",
-      "primary": "#0094CE",
-      "bgPage": "#eeeeee",
-      "groupBg": "#ffffff",
-      "groupOutline": "#cccccc"
+    {
+        "id": "tab_gc",
+        "type": "tab",
+        "label": "手勢控制車",
+        "disabled": false,
+        "info": "匯入後：1. 雙擊「MQTT Broker」填密碼 2. 把所有 D1546896 換成自己的學號 3. Deploy → 開 http://localhost:1880/dashboard"
     },
-    "sizes": {
-      "density": "default",
-      "pagePadding": "12px",
-      "groupGap": "12px",
-      "groupBorderRadius": "4px",
-      "widgetGap": "12px"
-    }
-  },
-  {
-    "id": "ui_page",
-    "type": "ui-page",
-    "name": "手勢控制車",
-    "ui": "ui_base",
-    "path": "/car",
-    "icon": "car",
-    "layout": "grid",
-    "theme": "ui_theme",
-    "breakpoints": [
-      {
+    {
+        "id": "in_imu",
+        "type": "mqtt in",
+        "z": "tab_gc",
+        "name": "imu 遙測",
+        "topic": "D1546896/aita/esp32/imu",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 130,
+        "y": 140,
+        "wires": [
+            [
+                "f_imu"
+            ]
+        ]
+    },
+    {
+        "id": "f_imu",
+        "type": "function",
+        "z": "tab_gc",
+        "name": "拆成各個數字",
+        "func": "// msg.payload = {pitch, roll, vx, vy, w, estop, limit, car_ok, dist, blocked}\nconst d = msg.payload;\nif (typeof d !== 'object' || d === null || typeof d.pitch !== 'number') {\n    node.warn('收到格式不對的資料');\n    return null;                       // 不往下傳，避免 Dashboard 出錯\n}\nconst tilt = Math.max(Math.abs(d.pitch), Math.abs(d.roll));\nlet state = tilt >= 45 ? '⚠️ 傾斜過大' : (tilt < 12 ? '停止' : '行駛中');\nif (d.estop) state = '🟣 緊急停止中';\nif (d.blocked) state = '🧱 前方有障礙物，已禁止前進';\nif (d.car_ok === false) state = '🔴 車子沒回應';\nreturn [\n    { payload: d.pitch },                                   // 1 → pitch 儀表\n    { payload: d.roll },                                    // 2 → roll 儀表\n    [ { topic: '前進速度 vx', payload: d.vx },               // 3 → 折線圖（兩條線）\n      { topic: '轉向 w',     payload: d.w } ],\n    { payload: `${state}（限速 ${d.limit}%）` },            // 4 → 狀態文字\n    // 5 → 距離儀表；沒接超音波（null）就不更新\n    (typeof d.dist === 'number') ? { payload: d.dist } : null\n];",
+        "outputs": 5,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 140,
+        "wires": [
+            [
+                "gauge_pitch"
+            ],
+            [
+                "gauge_roll"
+            ],
+            [
+                "chart_speed"
+            ],
+            [
+                "txt_drive"
+            ],
+            [
+                "gauge_dist"
+            ]
+        ]
+    },
+    {
+        "id": "gauge_pitch",
+        "type": "ui-gauge",
+        "z": "tab_gc",
+        "name": "前後傾 pitch",
+        "group": "g_tilt",
+        "order": 1,
+        "value": "payload",
+        "valueType": "msg",
+        "width": 3,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "前後傾 pitch",
+        "alwaysShowTitle": false,
+        "floatingTitlePosition": "top-left",
+        "units": "度",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": -60,
+                "color": "#ea5353"
+            },
+            {
+                "from": -45,
+                "color": "#ffc800"
+            },
+            {
+                "from": -12,
+                "color": "#5cd65c"
+            },
+            {
+                "from": 12,
+                "color": "#ffc800"
+            },
+            {
+                "from": 45,
+                "color": "#ea5353"
+            }
+        ],
+        "min": -60,
+        "max": 60,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 590,
+        "y": 100,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "gauge_roll",
+        "type": "ui-gauge",
+        "z": "tab_gc",
+        "name": "左右傾 roll",
+        "group": "g_tilt",
+        "order": 2,
+        "value": "payload",
+        "valueType": "msg",
+        "width": 3,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "左右傾 roll",
+        "alwaysShowTitle": false,
+        "floatingTitlePosition": "top-left",
+        "units": "度",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": -60,
+                "color": "#ea5353"
+            },
+            {
+                "from": -45,
+                "color": "#ffc800"
+            },
+            {
+                "from": -12,
+                "color": "#5cd65c"
+            },
+            {
+                "from": 12,
+                "color": "#ffc800"
+            },
+            {
+                "from": 45,
+                "color": "#ea5353"
+            }
+        ],
+        "min": -60,
+        "max": 60,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 600,
+        "y": 140,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "gauge_dist",
+        "type": "ui-gauge",
+        "z": "tab_gc",
+        "name": "前方距離",
+        "group": "g_dist",
+        "order": 1,
+        "value": "payload",
+        "valueType": "msg",
+        "width": 3,
+        "height": 3,
+        "gtype": "gauge-half",
+        "gstyle": "needle",
+        "title": "前方距離",
+        "alwaysShowTitle": false,
+        "floatingTitlePosition": "top-left",
+        "units": "公分",
+        "icon": "",
+        "prefix": "",
+        "suffix": "",
+        "segments": [
+            {
+                "from": 0,
+                "color": "#ea5353"
+            },
+            {
+                "from": 20,
+                "color": "#ffc800"
+            },
+            {
+                "from": 40,
+                "color": "#5cd65c"
+            }
+        ],
+        "min": 0,
+        "max": 200,
+        "sizeThickness": 16,
+        "sizeGap": 4,
+        "sizeKeyThickness": 8,
+        "styleRounded": true,
+        "styleGlow": false,
+        "className": "",
+        "x": 580,
+        "y": 60,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "chart_speed",
+        "type": "ui-chart",
+        "z": "tab_gc",
+        "group": "g_speed",
+        "name": "車速",
+        "label": "車速（-100～100）",
+        "order": 1,
+        "chartType": "line",
+        "category": "topic",
+        "categoryType": "msg",
+        "xAxisLabel": "",
+        "xAxisProperty": "",
+        "xAxisPropertyType": "timestamp",
+        "xAxisType": "time",
+        "xAxisFormat": "",
+        "xAxisFormatType": "auto",
+        "xmin": "",
+        "xmax": "",
+        "yAxisLabel": "",
+        "yAxisProperty": "payload",
+        "yAxisPropertyType": "msg",
+        "ymin": "-100",
+        "ymax": "100",
+        "bins": 10,
+        "action": "append",
+        "stackSeries": false,
+        "pointShape": "false",
+        "pointRadius": 4,
+        "showLegend": true,
+        "removeOlder": "2",
+        "removeOlderUnit": "60",
+        "removeOlderPoints": "",
+        "colors": [
+            "#0095FF",
+            "#FF7F0E",
+            "#2CA02C",
+            "#A347E1",
+            "#D62728",
+            "#FF9896",
+            "#9467BD",
+            "#C5B0D5",
+            "#8C564B"
+        ],
+        "textColor": [
+            "#666666"
+        ],
+        "textColorDefault": true,
+        "gridColor": [
+            "#e5e5e5"
+        ],
+        "gridColorDefault": true,
+        "width": 12,
+        "height": 5,
+        "className": "",
+        "interpolation": "linear",
+        "x": 580,
+        "y": 180,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "txt_drive",
+        "type": "ui-text",
+        "z": "tab_gc",
+        "group": "g_status",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "name": "行駛狀態",
+        "label": "行駛狀態",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 580,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "in_status",
+        "type": "mqtt in",
+        "z": "tab_gc",
+        "name": "status（LWT）",
+        "topic": "D1546896/aita/esp32/status",
+        "qos": "1",
+        "datatype": "utf8",
+        "broker": "broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 140,
+        "y": 280,
+        "wires": [
+            [
+                "f_status"
+            ]
+        ]
+    },
+    {
+        "id": "f_status",
+        "type": "function",
+        "z": "tab_gc",
+        "name": "在線／離線",
+        "func": "// online：手套正常連線；offline：手套關機或斷線（LWT，由 Broker 代發）\nconst online = msg.payload === 'online';\nconst text = online ? '🟢 在線' : '🔴 離線';\nconst alert = online ? null : { payload: '手套離線！車子會在 0.5 秒內自動停車' };\nreturn [{ payload: text }, alert];",
+        "outputs": 2,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 360,
+        "y": 280,
+        "wires": [
+            [
+                "txt_online"
+            ],
+            [
+                "notify"
+            ]
+        ]
+    },
+    {
+        "id": "txt_online",
+        "type": "ui-text",
+        "z": "tab_gc",
+        "group": "g_status",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "name": "手套",
+        "label": "手套",
+        "format": "{{msg.payload}}",
+        "layout": "row-spread",
+        "style": false,
+        "font": "",
+        "fontSize": 16,
+        "color": "#717171",
+        "wrapText": false,
+        "className": "",
+        "value": "payload",
+        "valueType": "msg",
+        "x": 580,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "in_event",
+        "type": "mqtt in",
+        "z": "tab_gc",
+        "name": "event 事件",
+        "topic": "D1546896/aita/esp32/event",
+        "qos": "1",
+        "datatype": "json",
+        "broker": "broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 130,
+        "y": 340,
+        "wires": [
+            [
+                "f_event"
+            ]
+        ]
+    },
+    {
+        "id": "f_event",
+        "type": "function",
+        "z": "tab_gc",
+        "name": "事件 → 中文通知",
+        "func": "const names = {\n    estop: '已緊急停止', resume: '已解除緊急停止', limit: '限速已改成 ' + msg.payload.value + '%',\n    sensor_error: '⚠️ 陀螺儀讀取失敗，已停車', sensor_ok: '陀螺儀恢復正常',\n    car_lost: '⚠️ 車子沒有回應', car_ok: '車子恢復連線',\n    obstacle: '🧱 前方 ' + msg.payload.distance + ' 公分有障礙物，已禁止前進', obstacle_clear: '障礙物已排除'\n};\nconst type = msg.payload && msg.payload.type;\nreturn { payload: names[type] || ('事件：' + JSON.stringify(msg.payload)) };",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 350,
+        "y": 340,
+        "wires": [
+            [
+                "notify"
+            ]
+        ]
+    },
+    {
+        "id": "notify",
+        "type": "ui-notification",
+        "z": "tab_gc",
+        "ui": "ui_base",
+        "position": "top right",
+        "colorDefault": true,
+        "color": "",
+        "displayTime": "4",
+        "showCountdown": true,
+        "outputs": 1,
+        "allowDismiss": true,
+        "dismissText": "關閉",
+        "allowConfirm": false,
+        "confirmText": "確定",
+        "showInput": false,
+        "inputType": "text",
+        "inputLabel": "",
+        "raw": false,
+        "className": "",
+        "name": "通知",
+        "x": 590,
+        "y": 320,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "btn_stop",
+        "type": "ui-button",
+        "z": "tab_gc",
+        "group": "g_ctrl",
+        "name": "緊急停止",
+        "label": "緊急停止",
+        "order": 1,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "stop",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "#d62728",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 140,
+        "y": 420,
+        "wires": [
+            [
+                "out_cmd"
+            ]
+        ]
+    },
+    {
+        "id": "btn_go",
+        "type": "ui-button",
+        "z": "tab_gc",
+        "group": "g_ctrl",
+        "name": "解除停止",
+        "label": "解除停止",
+        "order": 2,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "go",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "#2ca02c",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 140,
+        "y": 460,
+        "wires": [
+            [
+                "out_cmd"
+            ]
+        ]
+    },
+    {
+        "id": "btn_horn",
+        "type": "ui-button",
+        "z": "tab_gc",
+        "group": "g_ctrl",
+        "name": "喇叭",
+        "label": "喇叭",
+        "order": 4,
+        "width": 0,
+        "height": 0,
+        "emulateClick": false,
+        "tooltip": "",
+        "color": "",
+        "bgcolor": "",
+        "className": "",
+        "icon": "",
+        "iconPosition": "left",
+        "payload": "horn",
+        "payloadType": "str",
+        "topic": "topic",
+        "topicType": "msg",
+        "buttonColor": "#ff7f0e",
+        "textColor": "",
+        "iconColor": "",
+        "enableClick": true,
+        "enablePointerdown": false,
+        "pointerdownPayload": "",
+        "pointerdownPayloadType": "str",
+        "enablePointerup": false,
+        "pointerupPayload": "",
+        "pointerupPayloadType": "str",
+        "x": 140,
+        "y": 380,
+        "wires": [
+            [
+                "out_cmd"
+            ]
+        ]
+    },
+    {
+        "id": "slider_limit",
+        "type": "ui-slider",
+        "z": "tab_gc",
+        "group": "g_ctrl",
+        "name": "限速",
+        "label": "限速 %",
+        "tooltip": "",
+        "order": 3,
+        "width": 0,
+        "height": 0,
+        "passthru": false,
+        "outs": "end",
+        "topic": "topic",
+        "topicType": "msg",
+        "thumbLabel": true,
+        "showTicks": "always",
+        "min": 0,
+        "max": 100,
+        "step": 10,
+        "className": "",
+        "iconPrepend": "",
+        "iconAppend": "",
+        "color": "",
+        "colorTrack": "",
+        "colorThumb": "",
+        "showTextField": false,
+        "x": 130,
+        "y": 500,
+        "wires": [
+            [
+                "f_limit"
+            ]
+        ]
+    },
+    {
+        "id": "init_limit",
+        "type": "inject",
+        "z": "tab_gc",
+        "name": "開啟時滑桿顯示 100",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "0.5",
+        "topic": "",
+        "payload": "100",
+        "payloadType": "num",
+        "x": 160,
+        "y": 540,
+        "wires": [
+            [
+                "slider_limit"
+            ]
+        ]
+    },
+    {
+        "id": "f_limit",
+        "type": "function",
+        "z": "tab_gc",
+        "name": "組成 limit:數字",
+        "func": "// 滑桿放開時送出 0~100\nmsg.payload = 'limit:' + Math.round(msg.payload);\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 330,
+        "y": 500,
+        "wires": [
+            [
+                "out_cmd"
+            ]
+        ]
+    },
+    {
+        "id": "out_cmd",
+        "type": "mqtt out",
+        "z": "tab_gc",
+        "name": "cmd 指令",
+        "topic": "D1546896/aita/esp32/cmd",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "broker",
+        "x": 570,
+        "y": 460,
+        "wires": []
+    },
+    {
+        "id": "in_all",
+        "type": "mqtt in",
+        "z": "tab_gc",
+        "name": "監看全部（# 萬用字元）",
+        "topic": "D1546896/aita/esp32/#",
+        "qos": "1",
+        "datatype": "auto-detect",
+        "broker": "broker",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 160,
+        "y": 580,
+        "wires": [
+            [
+                "dbg_all"
+            ]
+        ]
+    },
+    {
+        "id": "dbg_all",
+        "type": "debug",
+        "z": "tab_gc",
+        "name": "所有訊息",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 410,
+        "y": 580,
+        "wires": []
+    },
+    {
+        "id": "b30943b2e976fd08",
+        "type": "aedes broker",
+        "z": "tab_gc",
+        "name": "",
+        "mqtt_port": 1883,
+        "mqtt_ws_bind": "port",
+        "mqtt_ws_port": "",
+        "mqtt_ws_path": "",
+        "cert": "",
+        "key": "",
+        "ca": "",
+        "certname": "",
+        "keyname": "",
+        "caname": "",
+        "persistence_bind": "memory",
+        "dburl": "",
+        "persist_to_file": false,
+        "usetls": false,
+        "x": 210,
+        "y": 660,
+        "wires": [
+            [],
+            []
+        ]
+    },
+    {
+        "id": "broker",
+        "type": "mqtt-broker",
+        "name": "MQTT Broker",
+        "broker": "localhost",
+        "port": "1883",
+        "clientid": "D1546896-nodered",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "g_tilt",
+        "type": "ui-group",
+        "name": "手的傾斜角",
+        "page": "ui_page",
+        "width": 6,
+        "height": 1,
+        "order": 2,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "g_dist",
+        "type": "ui-group",
+        "name": "前方距離（超音波）",
+        "page": "ui_page",
+        "width": 6,
+        "height": 1,
+        "order": 4,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "g_speed",
+        "type": "ui-group",
+        "name": "車速紀錄",
+        "page": "ui_page",
+        "width": 12,
+        "height": 1,
+        "order": 3,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "g_status",
+        "type": "ui-group",
+        "name": "連線狀態",
+        "page": "ui_page",
+        "width": 6,
+        "height": 1,
+        "order": 1,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "ui_base",
+        "type": "ui-base",
+        "name": "手勢控制車",
+        "path": "/dashboard",
+        "appIcon": "",
+        "includeClientData": true,
+        "acceptsClientConfig": [
+            "ui-notification",
+            "ui-control"
+        ],
+        "showPathInSidebar": false,
+        "headerContent": "page",
+        "navigationStyle": "default",
+        "titleBarStyle": "default",
+        "showReconnectNotification": true,
+        "notificationDisplayTime": 1,
+        "showDisconnectNotification": true,
+        "allowInstall": false,
+        "allowDebugView": true
+    },
+    {
+        "id": "g_ctrl",
+        "type": "ui-group",
+        "name": "遠端控制",
+        "page": "ui_page",
+        "width": 6,
+        "height": 1,
+        "order": 5,
+        "showTitle": true,
+        "className": "",
+        "visible": "true",
+        "disabled": "false",
+        "groupType": "default"
+    },
+    {
+        "id": "ui_page",
+        "type": "ui-page",
+        "name": "手勢控制車",
+        "ui": "ui_base",
+        "path": "/car",
+        "icon": "car",
+        "layout": "grid",
+        "theme": "ui_theme",
+        "breakpoints": [
+            {
+                "name": "Default",
+                "px": 0,
+                "cols": 3
+            },
+            {
+                "name": "Tablet",
+                "px": 576,
+                "cols": 6
+            },
+            {
+                "name": "Small Desktop",
+                "px": 768,
+                "cols": 9
+            },
+            {
+                "name": "Desktop",
+                "px": 1024,
+                "cols": 12
+            }
+        ],
+        "order": 1,
+        "className": "",
+        "visible": "true",
+        "disabled": "false"
+    },
+    {
+        "id": "ui_theme",
+        "type": "ui-theme",
         "name": "Default",
-        "px": 0,
-        "cols": 3
-      },
-      {
-        "name": "Tablet",
-        "px": 576,
-        "cols": 6
-      },
-      {
-        "name": "Small Desktop",
-        "px": 768,
-        "cols": 9
-      },
-      {
-        "name": "Desktop",
-        "px": 1024,
-        "cols": 12
-      }
-    ],
-    "order": 1,
-    "className": "",
-    "visible": "true",
-    "disabled": "false"
-  },
-  {
-    "id": "g_status",
-    "type": "ui-group",
-    "name": "連線狀態",
-    "page": "ui_page",
-    "width": 6,
-    "height": 1,
-    "order": 1,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default"
-  },
-  {
-    "id": "g_tilt",
-    "type": "ui-group",
-    "name": "手的傾斜角",
-    "page": "ui_page",
-    "width": 6,
-    "height": 1,
-    "order": 2,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default"
-  },
-  {
-    "id": "g_speed",
-    "type": "ui-group",
-    "name": "車速紀錄",
-    "page": "ui_page",
-    "width": 12,
-    "height": 1,
-    "order": 3,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default"
-  },
-  {
-    "id": "g_ctrl",
-    "type": "ui-group",
-    "name": "遠端控制",
-    "page": "ui_page",
-    "width": 6,
-    "height": 1,
-    "order": 5,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default"
-  },
-  {
-    "id": "g_dist",
-    "type": "ui-group",
-    "name": "前方距離（超音波）",
-    "page": "ui_page",
-    "width": 6,
-    "height": 1,
-    "order": 4,
-    "showTitle": true,
-    "className": "",
-    "visible": "true",
-    "disabled": "false",
-    "groupType": "default"
-  },
-  {
-    "id": "in_imu",
-    "type": "mqtt in",
-    "name": "imu 遙測",
-    "topic": "D1234567/aita/esp32/imu",
-    "qos": "1",
-    "datatype": "json",
-    "broker": "broker",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 130,
-    "y": 80,
-    "wires": [
-      [
-        "f_imu"
-      ]
-    ],
-    "z": "tab_gc"
-  },
-  {
-    "id": "f_imu",
-    "type": "function",
-    "name": "拆成各個數字",
-    "func": "// msg.payload = {pitch, roll, vx, vy, w, estop, limit, car_ok, dist, blocked}\nconst d = msg.payload;\nif (typeof d !== 'object' || d === null || typeof d.pitch !== 'number') {\n    node.warn('收到格式不對的資料');\n    return null;                       // 不往下傳，避免 Dashboard 出錯\n}\nconst tilt = Math.max(Math.abs(d.pitch), Math.abs(d.roll));\nlet state = tilt >= 45 ? '⚠️ 傾斜過大' : (tilt < 12 ? '停止' : '行駛中');\nif (d.estop) state = '🟣 緊急停止中';\nif (d.blocked) state = '🧱 前方有障礙物，已禁止前進';\nif (d.car_ok === false) state = '🔴 車子沒回應';\nreturn [\n    { payload: d.pitch },                                   // 1 → pitch 儀表\n    { payload: d.roll },                                    // 2 → roll 儀表\n    [ { topic: '前進速度 vx', payload: d.vx },               // 3 → 折線圖（兩條線）\n      { topic: '轉向 w',     payload: d.w } ],\n    { payload: `${state}（限速 ${d.limit}%）` },            // 4 → 狀態文字\n    // 5 → 距離儀表；沒接超音波（null）就不更新\n    (typeof d.dist === 'number') ? { payload: d.dist } : null\n];",
-    "outputs": 5,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 340,
-    "y": 80,
-    "wires": [
-      [
-        "gauge_pitch"
-      ],
-      [
-        "gauge_roll"
-      ],
-      [
-        "chart_speed"
-      ],
-      [
-        "txt_drive"
-      ],
-      [
-        "gauge_dist"
-      ]
-    ],
-    "info": "",
-    "z": "tab_gc"
-  },
-  {
-    "id": "gauge_pitch",
-    "type": "ui-gauge",
-    "name": "前後傾 pitch",
-    "group": "g_tilt",
-    "order": 1,
-    "width": 3,
-    "height": 3,
-    "gtype": "gauge-half",
-    "gstyle": "needle",
-    "title": "前後傾 pitch",
-    "alwaysShowTitle": false,
-    "floatingTitlePosition": "top-left",
-    "units": "度",
-    "icon": "",
-    "prefix": "",
-    "suffix": "",
-    "segments": [
-      {
-        "from": -60,
-        "color": "#ea5353"
-      },
-      {
-        "from": -45,
-        "color": "#ffc800"
-      },
-      {
-        "from": -12,
-        "color": "#5cd65c"
-      },
-      {
-        "from": 12,
-        "color": "#ffc800"
-      },
-      {
-        "from": 45,
-        "color": "#ea5353"
-      }
-    ],
-    "min": -60,
-    "max": 60,
-    "sizeThickness": 16,
-    "sizeGap": 4,
-    "sizeKeyThickness": 8,
-    "styleRounded": true,
-    "styleGlow": false,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 580,
-    "y": 40,
-    "wires": [],
-    "z": "tab_gc"
-  },
-  {
-    "id": "gauge_roll",
-    "type": "ui-gauge",
-    "name": "左右傾 roll",
-    "group": "g_tilt",
-    "order": 2,
-    "width": 3,
-    "height": 3,
-    "gtype": "gauge-half",
-    "gstyle": "needle",
-    "title": "左右傾 roll",
-    "alwaysShowTitle": false,
-    "floatingTitlePosition": "top-left",
-    "units": "度",
-    "icon": "",
-    "prefix": "",
-    "suffix": "",
-    "segments": [
-      {
-        "from": -60,
-        "color": "#ea5353"
-      },
-      {
-        "from": -45,
-        "color": "#ffc800"
-      },
-      {
-        "from": -12,
-        "color": "#5cd65c"
-      },
-      {
-        "from": 12,
-        "color": "#ffc800"
-      },
-      {
-        "from": 45,
-        "color": "#ea5353"
-      }
-    ],
-    "min": -60,
-    "max": 60,
-    "sizeThickness": 16,
-    "sizeGap": 4,
-    "sizeKeyThickness": 8,
-    "styleRounded": true,
-    "styleGlow": false,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 580,
-    "y": 80,
-    "wires": [],
-    "z": "tab_gc"
-  },
-  {
-    "id": "gauge_dist",
-    "type": "ui-gauge",
-    "name": "前方距離",
-    "group": "g_dist",
-    "order": 1,
-    "width": 3,
-    "height": 3,
-    "gtype": "gauge-half",
-    "gstyle": "needle",
-    "title": "前方距離",
-    "alwaysShowTitle": false,
-    "floatingTitlePosition": "top-left",
-    "units": "公分",
-    "icon": "",
-    "prefix": "",
-    "suffix": "",
-    "segments": [
-      {
-        "from": 0,
-        "color": "#ea5353"
-      },
-      {
-        "from": 20,
-        "color": "#ffc800"
-      },
-      {
-        "from": 40,
-        "color": "#5cd65c"
-      }
-    ],
-    "min": 0,
-    "max": 200,
-    "sizeThickness": 16,
-    "sizeGap": 4,
-    "sizeKeyThickness": 8,
-    "styleRounded": true,
-    "styleGlow": false,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 580,
-    "y": 0,
-    "wires": [],
-    "z": "tab_gc"
-  },
-  {
-    "id": "chart_speed",
-    "type": "ui-chart",
-    "group": "g_speed",
-    "name": "車速",
-    "label": "車速（-100～100）",
-    "order": 1,
-    "chartType": "line",
-    "category": "topic",
-    "categoryType": "msg",
-    "xAxisLabel": "",
-    "xAxisProperty": "",
-    "xAxisPropertyType": "timestamp",
-    "xAxisType": "time",
-    "xAxisFormat": "",
-    "xAxisFormatType": "auto",
-    "xmin": "",
-    "xmax": "",
-    "yAxisLabel": "",
-    "yAxisProperty": "payload",
-    "yAxisPropertyType": "msg",
-    "ymin": "-100",
-    "ymax": "100",
-    "bins": 10,
-    "action": "append",
-    "stackSeries": false,
-    "pointShape": "false",
-    "pointRadius": 4,
-    "showLegend": true,
-    "removeOlder": "2",
-    "removeOlderUnit": "60",
-    "removeOlderPoints": "",
-    "colors": [
-      "#0095FF",
-      "#FF7F0E",
-      "#2CA02C",
-      "#A347E1",
-      "#D62728",
-      "#FF9896",
-      "#9467BD",
-      "#C5B0D5",
-      "#8C564B"
-    ],
-    "textColor": [
-      "#666666"
-    ],
-    "textColorDefault": true,
-    "gridColor": [
-      "#e5e5e5"
-    ],
-    "gridColorDefault": true,
-    "width": 12,
-    "height": 5,
-    "className": "",
-    "interpolation": "linear",
-    "x": 570,
-    "y": 120,
-    "wires": [
-      []
-    ],
-    "z": "tab_gc"
-  },
-  {
-    "id": "txt_drive",
-    "type": "ui-text",
-    "group": "g_status",
-    "order": 2,
-    "width": 0,
-    "height": 0,
-    "name": "行駛狀態",
-    "label": "行駛狀態",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 570,
-    "y": 160,
-    "wires": [],
-    "z": "tab_gc"
-  },
-  {
-    "id": "in_status",
-    "type": "mqtt in",
-    "name": "status（LWT）",
-    "topic": "D1234567/aita/esp32/status",
-    "qos": "1",
-    "datatype": "utf8",
-    "broker": "broker",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 140,
-    "y": 220,
-    "wires": [
-      [
-        "f_status"
-      ]
-    ],
-    "z": "tab_gc"
-  },
-  {
-    "id": "f_status",
-    "type": "function",
-    "name": "在線／離線",
-    "func": "// online：手套正常連線；offline：手套關機或斷線（LWT，由 Broker 代發）\nconst online = msg.payload === 'online';\nconst text = online ? '🟢 在線' : '🔴 離線';\nconst alert = online ? null : { payload: '手套離線！車子會在 0.5 秒內自動停車' };\nreturn [{ payload: text }, alert];",
-    "outputs": 2,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 360,
-    "y": 220,
-    "wires": [
-      [
-        "txt_online"
-      ],
-      [
-        "notify"
-      ]
-    ],
-    "info": "",
-    "z": "tab_gc"
-  },
-  {
-    "id": "txt_online",
-    "type": "ui-text",
-    "group": "g_status",
-    "order": 1,
-    "width": 0,
-    "height": 0,
-    "name": "手套",
-    "label": "手套",
-    "format": "{{msg.payload}}",
-    "layout": "row-spread",
-    "style": false,
-    "font": "",
-    "fontSize": 16,
-    "color": "#717171",
-    "wrapText": false,
-    "className": "",
-    "value": "payload",
-    "valueType": "msg",
-    "x": 570,
-    "y": 200,
-    "wires": [],
-    "z": "tab_gc"
-  },
-  {
-    "id": "in_event",
-    "type": "mqtt in",
-    "name": "event 事件",
-    "topic": "D1234567/aita/esp32/event",
-    "qos": "1",
-    "datatype": "json",
-    "broker": "broker",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 130,
-    "y": 280,
-    "wires": [
-      [
-        "f_event"
-      ]
-    ],
-    "z": "tab_gc"
-  },
-  {
-    "id": "f_event",
-    "type": "function",
-    "name": "事件 → 中文通知",
-    "func": "const names = {\n    estop: '已緊急停止', resume: '已解除緊急停止', limit: '限速已改成 ' + msg.payload.value + '%',\n    sensor_error: '⚠️ 陀螺儀讀取失敗，已停車', sensor_ok: '陀螺儀恢復正常',\n    car_lost: '⚠️ 車子沒有回應', car_ok: '車子恢復連線',\n    obstacle: '🧱 前方 ' + msg.payload.distance + ' 公分有障礙物，已禁止前進', obstacle_clear: '障礙物已排除'\n};\nconst type = msg.payload && msg.payload.type;\nreturn { payload: names[type] || ('事件：' + JSON.stringify(msg.payload)) };",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 350,
-    "y": 280,
-    "wires": [
-      [
-        "notify"
-      ]
-    ],
-    "info": "",
-    "z": "tab_gc"
-  },
-  {
-    "id": "notify",
-    "type": "ui-notification",
-    "ui": "ui_base",
-    "position": "top right",
-    "colorDefault": true,
-    "color": "",
-    "displayTime": "4",
-    "showCountdown": true,
-    "outputs": 1,
-    "allowDismiss": true,
-    "dismissText": "關閉",
-    "allowConfirm": false,
-    "confirmText": "確定",
-    "showInput": false,
-    "inputType": "text",
-    "inputLabel": "",
-    "raw": false,
-    "className": "",
-    "name": "通知",
-    "x": 580,
-    "y": 260,
-    "wires": [
-      []
-    ],
-    "z": "tab_gc"
-  },
-  {
-    "id": "btn_stop",
-    "type": "ui-button",
-    "group": "g_ctrl",
-    "name": "緊急停止",
-    "label": "緊急停止",
-    "order": 1,
-    "width": 0,
-    "height": 0,
-    "emulateClick": false,
-    "tooltip": "",
-    "color": "",
-    "bgcolor": "",
-    "className": "",
-    "icon": "",
-    "iconPosition": "left",
-    "payload": "stop",
-    "payloadType": "str",
-    "topic": "topic",
-    "topicType": "msg",
-    "buttonColor": "#d62728",
-    "textColor": "",
-    "iconColor": "",
-    "enableClick": true,
-    "enablePointerdown": false,
-    "pointerdownPayload": "",
-    "pointerdownPayloadType": "str",
-    "enablePointerup": false,
-    "pointerupPayload": "",
-    "pointerupPayloadType": "str",
-    "x": 140,
-    "y": 360,
-    "wires": [
-      [
-        "out_cmd"
-      ]
-    ],
-    "z": "tab_gc"
-  },
-  {
-    "id": "btn_go",
-    "type": "ui-button",
-    "group": "g_ctrl",
-    "name": "解除停止",
-    "label": "解除停止",
-    "order": 2,
-    "width": 0,
-    "height": 0,
-    "emulateClick": false,
-    "tooltip": "",
-    "color": "",
-    "bgcolor": "",
-    "className": "",
-    "icon": "",
-    "iconPosition": "left",
-    "payload": "go",
-    "payloadType": "str",
-    "topic": "topic",
-    "topicType": "msg",
-    "buttonColor": "#2ca02c",
-    "textColor": "",
-    "iconColor": "",
-    "enableClick": true,
-    "enablePointerdown": false,
-    "pointerdownPayload": "",
-    "pointerdownPayloadType": "str",
-    "enablePointerup": false,
-    "pointerupPayload": "",
-    "pointerupPayloadType": "str",
-    "x": 140,
-    "y": 400,
-    "wires": [
-      [
-        "out_cmd"
-      ]
-    ],
-    "z": "tab_gc"
-  },
-  {
-    "id": "btn_horn",
-    "type": "ui-button",
-    "group": "g_ctrl",
-    "name": "喇叭",
-    "label": "喇叭",
-    "order": 4,
-    "width": 0,
-    "height": 0,
-    "emulateClick": false,
-    "tooltip": "",
-    "color": "",
-    "bgcolor": "",
-    "className": "",
-    "icon": "",
-    "iconPosition": "left",
-    "payload": "horn",
-    "payloadType": "str",
-    "topic": "topic",
-    "topicType": "msg",
-    "buttonColor": "#ff7f0e",
-    "textColor": "",
-    "iconColor": "",
-    "enableClick": true,
-    "enablePointerdown": false,
-    "pointerdownPayload": "",
-    "pointerdownPayloadType": "str",
-    "enablePointerup": false,
-    "pointerupPayload": "",
-    "pointerupPayloadType": "str",
-    "x": 140,
-    "y": 320,
-    "wires": [
-      [
-        "out_cmd"
-      ]
-    ],
-    "z": "tab_gc"
-  },
-  {
-    "id": "slider_limit",
-    "type": "ui-slider",
-    "group": "g_ctrl",
-    "name": "限速",
-    "label": "限速 %",
-    "tooltip": "",
-    "order": 3,
-    "width": 0,
-    "height": 0,
-    "passthru": false,
-    "outs": "end",
-    "topic": "topic",
-    "topicType": "msg",
-    "thumbLabel": true,
-    "showTicks": "always",
-    "min": 0,
-    "max": 100,
-    "step": 10,
-    "className": "",
-    "iconPrepend": "",
-    "iconAppend": "",
-    "color": "",
-    "colorTrack": "",
-    "colorThumb": "",
-    "showTextField": false,
-    "x": 130,
-    "y": 440,
-    "wires": [
-      [
-        "f_limit"
-      ]
-    ],
-    "z": "tab_gc"
-  },
-  {
-    "id": "init_limit",
-    "type": "inject",
-    "name": "開啟時滑桿顯示 100",
-    "props": [
-      {
-        "p": "payload"
-      }
-    ],
-    "repeat": "",
-    "crontab": "",
-    "once": true,
-    "onceDelay": "0.5",
-    "topic": "",
-    "payload": "100",
-    "payloadType": "num",
-    "x": 160,
-    "y": 480,
-    "wires": [
-      [
-        "slider_limit"
-      ]
-    ],
-    "z": "tab_gc"
-  },
-  {
-    "id": "f_limit",
-    "type": "function",
-    "name": "組成 limit:數字",
-    "func": "// 滑桿放開時送出 0~100\nmsg.payload = 'limit:' + Math.round(msg.payload);\nreturn msg;",
-    "outputs": 1,
-    "timeout": 0,
-    "noerr": 0,
-    "initialize": "",
-    "finalize": "",
-    "libs": [],
-    "x": 330,
-    "y": 440,
-    "wires": [
-      [
-        "out_cmd"
-      ]
-    ],
-    "info": "",
-    "z": "tab_gc"
-  },
-  {
-    "id": "out_cmd",
-    "type": "mqtt out",
-    "name": "cmd 指令",
-    "topic": "D1234567/aita/esp32/cmd",
-    "qos": "1",
-    "retain": "false",
-    "respTopic": "",
-    "contentType": "",
-    "userProps": "",
-    "correl": "",
-    "expiry": "",
-    "broker": "broker",
-    "x": 560,
-    "y": 400,
-    "wires": [],
-    "z": "tab_gc"
-  },
-  {
-    "id": "in_all",
-    "type": "mqtt in",
-    "name": "監看全部（# 萬用字元）",
-    "topic": "D1234567/aita/esp32/#",
-    "qos": "1",
-    "datatype": "auto-detect",
-    "broker": "broker",
-    "nl": false,
-    "rap": true,
-    "rh": 0,
-    "inputs": 0,
-    "x": 160,
-    "y": 520,
-    "wires": [
-      [
-        "dbg_all"
-      ]
-    ],
-    "z": "tab_gc"
-  },
-  {
-    "id": "dbg_all",
-    "type": "debug",
-    "name": "所有訊息",
-    "active": false,
-    "tosidebar": true,
-    "console": false,
-    "tostatus": false,
-    "complete": "true",
-    "targetType": "full",
-    "statusVal": "",
-    "statusType": "auto",
-    "x": 410,
-    "y": 520,
-    "wires": [],
-    "z": "tab_gc"
-  }
+        "colors": {
+            "surface": "#ffffff",
+            "primary": "#0094CE",
+            "bgPage": "#eeeeee",
+            "groupBg": "#ffffff",
+            "groupOutline": "#cccccc"
+        },
+        "sizes": {
+            "density": "default",
+            "pagePadding": "12px",
+            "groupGap": "12px",
+            "groupBorderRadius": "4px",
+            "widgetGap": "12px"
+        }
+    },
+    {
+        "id": "bd3d384bc4d4912b",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "@flowfuse/node-red-dashboard": "1.41.0",
+            "node-red-contrib-aedes": "1.4.2"
+        }
+    }
 ]
