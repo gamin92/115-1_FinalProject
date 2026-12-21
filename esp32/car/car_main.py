@@ -122,6 +122,7 @@ lost = True                 # 目前是不是「失聯」狀態
 distance = None             # 最新的前方距離（公分），None = 量不到
 blocked = False             # 現在是不是因為障礙物被擋住
 want_forward = False        # 手套是不是想往前開（決定要不要嗶嗶）
+want_backward = False       # 手套是不是在倒車（決定車燈要不要閃）
 reply_to = None             # 手套的 MAC：要把距離回傳給它
 print('等待手套訊號…')
 
@@ -139,6 +140,7 @@ try:
             if cmd:
                 vx, vy, w = cmd
                 want_forward = vx > 0
+                want_backward = vx < 0
                 vx, blocked = avoid_obstacle(vx, distance)
                 car.drive(vx, vy, w)
                 last_ok = now               # 更新「最後收到」的時間
@@ -160,6 +162,7 @@ try:
             led.off()
             lost = True
             want_forward = False
+            want_backward = False
             blocked = False
             print('超過 0.5 秒沒訊號，自動停車')
 
@@ -176,13 +179,11 @@ try:
         else:
             buzzer.set_mode('off')
 
-        # 車燈：失聯 → 關；被障礙物擋住 → 閃；其他 → 亮
-        if lost:
-            light.set_mode('off')
-        elif blocked:
+        # 車燈（警示燈）：被障礙物擋住或正在倒車 → 閃爍提醒；其他時候（含失聯）→ 不亮
+        if not lost and (blocked or want_backward):
             light.set_mode('blink')
         else:
-            light.set_mode('on')
+            light.set_mode('off')
         buzzer.update(now)
         light.update(now)
 
