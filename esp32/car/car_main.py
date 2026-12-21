@@ -26,8 +26,9 @@ GLOVE_MAC = None     # 教室很多人一起測時，填自己手套的 MAC（�
 # ---- 加分配件（腳位用車上剩下的空腳）----
 TRIG_PIN = 4         # 超音波 TRIG
 ECHO_PIN = 21        # 超音波 ECHO（⚠️ 一定要經過分壓電阻，5V → 約 3.3V）
-BUZZER_PIN = 22      # 主動式蜂鳴器模組 I/O 腳
+BUZZER_PIN = 22      # 蜂鳴器模組 I/O 腳
 BUZZER_ACTIVE_LOW = True   # MH-FMD 印著「低电平触发」：給 0 才響。一開機就一直叫 → 改 False
+BUZZER_PASSIVE = True      # MH-FMD 是無源蜂鳴器：要用 PWM 方波才會「逼」；如果是主動式（通電就響）改 False
 LIGHT_PIN = 23       # 車燈：RGB LED 其中一個顏色的腳（串 220Ω）
 LIGHT_ACTIVE_LOW = False   # 共陰極 RGB LED 用 False；共陽極（最長腳接 3V3 才會亮）改 True
 STOP_CM = 20         # 前方小於 20 公分：禁止前進（還是可以後退、轉彎）
@@ -88,7 +89,7 @@ led = Pin(2, Pin.OUT)    # 板子上的藍色 LED（GPIO 2）：亮 = 有收到�
 car.stop()
 
 sonar = Ultrasonic(TRIG_PIN, ECHO_PIN)
-buzzer = Buzzer(BUZZER_PIN, BUZZER_ACTIVE_LOW)
+buzzer = Buzzer(BUZZER_PIN, BUZZER_ACTIVE_LOW, BUZZER_PASSIVE)
 light = Light(LIGHT_PIN, LIGHT_ACTIVE_LOW)
 
 

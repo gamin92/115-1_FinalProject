@@ -11,7 +11,7 @@
 # =====================================================================
 
 import time
-from machine import Pin, time_pulse_us
+from machine import Pin, PWM, time_pulse_us
 
 
 class Ultrasonic:
@@ -46,7 +46,10 @@ class Ultrasonic:
 
 
 class Buzzer:
-    """主動式蜂鳴器模組（不用自己產生頻率，通電就響）。
+    """蜂鳴器模組，主動式、無源（被動）式都能用。
+    主動式：通電就響，程式只要開／關。
+    無源式（passive=True）：裡面沒有震盪電路，只給高低電位只會「喀」一聲，
+    必須用 PWM 送出固定頻率（預設 2000 Hz）的方波才會發出「逼」聲。
     模式：'off' 安靜、'slow' 慢速嗶嗶、'fast' 快速嗶嗶；
     另外 horn(ms) 可以響一段時間（Dashboard 的喇叭按鈕）。
 
@@ -56,16 +59,31 @@ class Buzzer:
 
     PERIODS = {'slow': 400, 'fast': 120}  # 每個「響＋停」的一半時間（毫秒）
 
-    def __init__(self, pin, active_low=True):
+    def __init__(self, pin, active_low=True, passive=False, freq=2000):
         self.active_low = active_low
+        self.passive = passive      # True = 無源蜂鳴器，要用 PWM 才會響
+        self.freq = freq            # 無源蜂鳴器的音高（Hz），2000 左右最大聲
+        self.pwm = None             # 正在響的時候才建立 PWM 物件
+        self.is_on = False          # 記住現在是響還是安靜，沒變就不重複設定
         # 一開機就先輸出「安靜」的電位，避免開機瞬間亂叫
         self.pin = Pin(pin, Pin.OUT, value=1 if active_low else 0)
         self.mode = 'off'
         self.horn_until = time.ticks_ms()
 
     def _set(self, on):
-        """on=True 響、False 安靜（自動處理低電平觸發）。"""
-        self.pin.value((not on) if self.active_low else on)
+        """on=True 響、False 安靜（自動處理低電平觸發、無源 PWM）。"""
+        if on == self.is_on:        # 狀態沒變就什麼都不做（主迴圈每圈都會呼叫）
+            return
+        self.is_on = on
+        if not self.passive:        # 主動式：直接輸出高低電位
+            self.pin.value((not on) if self.active_low else on)
+        elif on:                    # 無源式要響：送 50% 方波（duty_u16 = 65535 的一半）
+            self.pwm = PWM(self.pin, freq=self.freq, duty_u16=32768)
+        else:                       # 無源式要停：關掉 PWM，腳位回到「安靜」電位
+            if self.pwm:
+                self.pwm.deinit()
+                self.pwm = None
+            self.pin.init(Pin.OUT, value=1 if self.active_low else 0)
 
     def set_mode(self, mode):
         """設定嗶嗶模式：'off'、'slow'、'fast'。"""
