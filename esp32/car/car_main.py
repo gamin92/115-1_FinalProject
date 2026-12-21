@@ -31,8 +31,8 @@ BUZZER_ACTIVE_LOW = True   # MH-FMD 印著「低电平触发」：給 0 才響�
 BUZZER_PASSIVE = True      # MH-FMD 是無源蜂鳴器：要用 PWM 方波才會「逼」；如果是主動式（通電就響）改 False
 LIGHT_PIN = 23       # 車燈：RGB LED 其中一個顏色的腳（串 220Ω）
 LIGHT_ACTIVE_LOW = False   # 共陰極 RGB LED 用 False；共陽極（最長腳接 3V3 才會亮）改 True
-STOP_CM = 20         # 前方小於 20 公分：禁止前進（還是可以後退、轉彎）
-WARN_CM = 40         # 前方小於 40 公分而且在往前開：蜂鳴器慢速嗶嗶
+STOP_CM = 15         # 前方小於 15 公分：禁止前進（還是可以後退、轉彎）
+WARN_CM = 30         # 前方小於 30 公分而且在往前開：蜂鳴器慢速嗶嗶
 MEASURE_MS = 100     # 每 0.1 秒量一次距離
 REPORT_MS = 200      # 每 0.2 秒把距離回傳給手套（手套再上傳 MQTT）
 
