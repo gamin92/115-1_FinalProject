@@ -193,16 +193,22 @@
         "suffix": "",
         "segments": [
             {
-                "from": 0,
-                "color": "#ea5353"
+                "from": "0",
+                "color": "#ea5353",
+                "text": "",
+                "textType": "label"
             },
             {
-                "from": 20,
-                "color": "#ffc800"
+                "from": "15",
+                "color": "#ffc800",
+                "text": "",
+                "textType": "label"
             },
             {
-                "from": 40,
-                "color": "#5cd65c"
+                "from": "30",
+                "color": "#5cd65c",
+                "text": "",
+                "textType": "label"
             }
         ],
         "min": 0,
@@ -894,7 +900,7 @@
         }
     },
     {
-        "id": "bd3d384bc4d4912b",
+        "id": "cbe6301ec96bece5",
         "type": "global-config",
         "env": [],
         "modules": {
