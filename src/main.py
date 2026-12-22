@@ -1,10 +1,3 @@
-"""main.py —— 電腦端主程式：紀錄手套資料、看統計、從命令列控制車子。
-
-執行：uv run src/main.py
-程式一連上 Broker 就會在背景把每筆讀數存到 logs/readings/日期.csv，
-選單用來即時監看、看統計、送指令。連不上 Broker 也能進入「離線模式」看舊紀錄。
-"""
-
 import time
 
 import storage
@@ -22,12 +15,11 @@ MENU = """
  0. 離開
 ======================================="""
 
-# 跨函式共用的狀態（MQTT 的 callback 在另一個執行緒，會更新這裡）
+
 state = {"live": False, "online": "未知", "count": 0}
 
 
 def ask_int(prompt, low, high):
-    """一直問到使用者輸入 low~high 之間的整數為止，回傳那個整數。"""
     while True:
         text = input(f"{prompt}（{low}~{high}）：").strip()
         try:
@@ -41,7 +33,6 @@ def ask_int(prompt, low, high):
 
 
 def on_imu(payload):
-    """收到手套遙測：解析 → 存檔 → 即時監看模式下印出來。"""
     reading = parse_payload(payload)
     if reading is None:
         print(f"⚠️ 收到看不懂的資料：{payload[:60]!r}")
@@ -58,7 +49,6 @@ def on_imu(payload):
 
 
 def on_status(payload):
-    """收到 online / offline（offline 可能是 LWT：手套突然斷線時 Broker 代發的）。"""
     text = payload.decode(errors="replace")
     if text != state["online"]:
         print(f"\n📡 手套狀態：{text}")
@@ -67,14 +57,12 @@ def on_status(payload):
 
 
 def on_event(payload):
-    """收到手套事件（緊急停止、感測器錯誤、車子失聯…），印出並記錄。"""
     text = payload.decode(errors="replace")
     print(f"\n🔔 事件：{text}")
     storage.save_event("event", text)
 
 
 def live_view(seconds):
-    """即時監看指定秒數；按 Ctrl+C 可以提早回選單。"""
     print(f"即時監看 {seconds} 秒（Ctrl+C 提早結束）…")
     state["live"] = True
     try:
@@ -86,7 +74,6 @@ def live_view(seconds):
 
 
 def show_stats():
-    """印出今天、全部和每一天的統計。"""
     readings = storage.load_all_readings()
     today = time.strftime("%Y-%m-%d")
     days = group_by_day(readings)
@@ -99,22 +86,19 @@ def show_stats():
 
 
 def plot_daily():
-    """把每日平均速度與最大傾角畫成圖，存到 logs/daily_stats.png，回傳路徑或 None。"""
     try:
         import matplotlib
-        matplotlib.use("Agg")                   # 不開視窗，直接存檔
+        matplotlib.use("Agg")
         import matplotlib.pyplot as plt
     except ImportError:
         print("沒有安裝 matplotlib，請先 uv sync")
         return None
-
     days = group_by_day(storage.load_all_readings())
     if not days:
         print("還沒有資料可以畫")
         return None
     labels = sorted(days)
     summaries = [summarize(days[d]) for d in labels]
-
     fig, ax = plt.subplots(figsize=(8, 4))
     ax.plot(labels, [s["avg_speed"] for s in summaries], marker="o", label="avg speed (%)")
     ax.plot(labels, [s["max_tilt"] for s in summaries], marker="s", label="max tilt (deg)")
@@ -136,31 +120,27 @@ def plot_daily():
 
 
 def connect():
-    """讀設定檔並連上 Broker，回傳 (client, topics)；失敗回傳 (None, topics 或 None)。"""
     try:
         import mqtt_config as cfg
     except ImportError:
         print("找不到 src/mqtt_config.py（請複製 mqtt_config.example.py），改用離線模式")
         return None, None
-
     from mqtt_client import build_topics, connect_with_backoff, create_client
     topics = build_topics(cfg.STUDENT_ID)
     client = create_client(cfg.CLIENT_ID, cfg.USER, cfg.PASSWORD, topics,
                            on_imu, on_status, on_event)
     if not connect_with_backoff(client, cfg.BROKER, cfg.PORT):
         return None, topics
-    client.loop_start()                          # 在背景執行緒收訊息
+    client.loop_start()
     return client, topics
 
 
 def main():
-    """主程式：連線後顯示選單，依使用者選擇做事。"""
     from mqtt_client import send_command
 
     client, topics = connect()
     if client is None:
         print("※ 離線模式：只能看舊紀錄的統計和圖")
-
     try:
         while True:
             print(MENU)

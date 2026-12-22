@@ -1,34 +1,27 @@
-"""test_core.py —— 用 assert 對關鍵函式做驗證（加分項：自動化測試）。
-
-執行：uv run tests/test_core.py
-"""
-
 import sys
 import tempfile
 from pathlib import Path
 
-# 讓這支測試找得到 src/ 裡的模組
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-import storage  # noqa: E402
-from mqtt_client import build_topics, connect_with_backoff  # noqa: E402
-from stats import classify_tilt, group_by_day, parse_payload, summarize  # noqa: E402
+import storage
+from mqtt_client import build_topics, connect_with_backoff
+from stats import classify_tilt, group_by_day, parse_payload, summarize
 
 
 def test_parse_payload():
-    """正常 JSON 要解析成功；壞資料要回傳 None 而不是當機。"""
     r = parse_payload(b'{"pitch":12.3,"roll":-4.1,"vx":40,"vy":0,"w":-7}')
     assert r["pitch"] == 12.3 and r["vx"] == 40 and r["w"] == -7
-    assert r["distance"] is None                           # 沒接超音波
+    assert r["distance"] is None
     assert parse_payload(b'{"pitch":0,"roll":0,"vx":0,"w":0,"dist":35}')["distance"] == 35.0
     assert parse_payload(b"not json") is None
-    assert parse_payload(b'{"pitch":1}') is None           # 少欄位
+    assert parse_payload(b'{"pitch":1}') is None
     assert parse_payload(b'{"pitch":"abc","roll":0,"vx":0,"w":0}') is None
-    assert parse_payload(b"\xff\xfe") is None              # 亂碼
+    assert parse_payload(b"\xff\xfe") is None
 
 
 def test_classify_tilt():
-    """門檻邏輯：<12 停止、12~45 行駛、>=45 傾斜過大。"""
     assert classify_tilt(0, 5) == "停止"
     assert classify_tilt(20, -3) == "行駛"
     assert classify_tilt(-50, 0) == "傾斜過大"
@@ -36,7 +29,6 @@ def test_classify_tilt():
 
 
 def test_summarize():
-    """統計結果要對；沒有資料要回傳 count 0。"""
     readings = [
         {"time": "2026-12-20T10:00:00", "pitch": 0, "roll": 0, "vx": 0, "vy": 0, "w": 0},
         {"time": "2026-12-20T10:00:01", "pitch": 30, "roll": 0, "vx": 60, "vy": 0, "w": 0},
@@ -57,7 +49,6 @@ def test_summarize():
 
 
 def test_storage_roundtrip_and_recursion():
-    """存檔再讀回來要一樣；遞迴要找到子資料夾裡的 csv；不存在的檔案不能當機。"""
     with tempfile.TemporaryDirectory() as tmp:
         reading = parse_payload(b'{"pitch":5.5,"roll":1,"vx":10,"vy":0,"w":0}')
         path = storage.save_reading(reading, tmp)
@@ -71,36 +62,30 @@ def test_storage_roundtrip_and_recursion():
         (nested / "a.csv").write_text("time,pitch\n", encoding="utf-8")
         (nested / "note.txt").write_text("x", encoding="utf-8")
         files = storage.find_csv_files(tmp)
-        assert len(files) == 2                       # 當天的 csv + 子資料夾的 a.csv
+        assert len(files) == 2
         assert storage.find_csv_files(Path(tmp) / "nope") == []
         assert storage.load_readings(Path(tmp) / "nope.csv") == []
 
 
 def test_build_topics():
-    """topic 要符合老師伺服器的「學號/aita/esp32/名稱」規則。"""
     t = build_topics("D1234567")
     assert t["imu"] == "D1234567/aita/esp32/imu"
     assert t["cmd"] == "D1234567/aita/esp32/cmd"
 
 
 def test_connect_with_backoff():
-    """遞迴重試：前兩次失敗、第三次成功；等待時間要 1、2 秒加倍；一直失敗要停在上限。"""
-
     class FakeClient:
         def __init__(self, fail_times):
             self.fail_times = fail_times
             self.calls = 0
-
         def connect(self, host, port, keepalive=60):
             self.calls += 1
             if self.calls <= self.fail_times:
                 raise OSError("connection refused")
-
     waits = []
     client = FakeClient(fail_times=2)
     assert connect_with_backoff(client, "h", 1883, sleep=waits.append) is True
     assert client.calls == 3 and waits == [1.0, 2.0]
-
     waits = []
     client = FakeClient(fail_times=99)
     assert connect_with_backoff(client, "h", 1883, max_attempts=4, sleep=waits.append) is False

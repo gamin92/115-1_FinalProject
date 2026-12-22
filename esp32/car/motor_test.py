@@ -1,35 +1,21 @@
-# =====================================================================
-# motor_test.py —— 不用手套、不用無線，直接測車子的馬達（在 HW-394 上執行）
-#
-# 用法：
-#   1. 先把 motors.py 存到板子上（Thonny：檔案 → 另存新檔 → MicroPython 裝置）
-#   2. 把車架高、輪子離地（避免一測就衝下桌）
-#   3. 在 Thonny 打開這支，按綠色執行鍵
-#   4. 在下方 Shell 輸入指令、按 Enter
-# =====================================================================
-
 import time
-from motors import Car    # 從 motors.py 拿 Car 這個類別來用
+from motors import Car
 
-car = Car()               # 建立一台車（同時設定好 4 顆馬達的腳位）
-SPEED = 60                # 測試速度，-100 ~ 100
+car = Car()
+SPEED = 60
 NAMES = {'FL': '左前', 'FR': '右前', 'RL': '左後', 'RR': '右後'}
 
 
 def each_wheel():
-    """四顆輪子輪流「往前」轉 1 秒，用來檢查接線是否正確"""
     print('=== 一顆一顆測：每顆會「往前」轉 1 秒 ===')
     for name, m in car.motors.items():
         print('現在轉的應該是：', name, NAMES[name], '，方向應該是往前')
         m.set(SPEED)
-        time.sleep(1)      # 轉 1 秒
+        time.sleep(1)
         m.set(0)
-        time.sleep(0.5)    # 停 0.5 秒再測下一顆，比較好看清楚
+        time.sleep(0.5)
     print('哪顆位置不對 → 改 motors.py 的腳位；哪顆轉反 → 把那顆的 False 改 True')
-
-
 def run(vx, vy, w, sec=1):
-    """整台車做一個動作 sec 秒，然後自動停（測試時比較安全）"""
     car.drive(vx, vy, w)
     time.sleep(sec)
     car.stop()
@@ -44,8 +30,7 @@ HELP = """
   exit 離開
 """
 
-# try / finally：不管中間發生什麼事（出錯、按 Thonny 的停止鍵），
-# 最後都一定會執行 finally 裡的 car.stop()，避免馬達一直轉。
+
 try:
     each_wheel()
     while True:

@@ -1,10 +1,3 @@
-"""simulate_glove.py —— 假手套：沒有硬體時，用來測試 main.py 和 Node-RED Dashboard。
-
-執行：uv run src/simulate_glove.py
-它會像真的手套一樣：發 online（含 LWT）、每 0.5 秒發一筆 imu、聽 cmd 指令。
-按 Ctrl+C 結束時「不」好好說再見，讓你看到 LWT 讓 Dashboard 變離線。
-"""
-
 import json
 import math
 import time
@@ -15,7 +8,6 @@ from mqtt_client import build_topics
 
 
 def fake_reading(t, estop, limit):
-    """用正弦波產生一筆假的傾角與車速，回傳 dict（格式跟真手套一樣）。"""
     pitch = 35 * math.sin(t / 3)
     roll = 25 * math.sin(t / 5)
 
@@ -23,10 +15,9 @@ def fake_reading(t, estop, limit):
         a = abs(angle)
         s = 0 if a < 12 else min(100, int((a - 12) / 28 * 100))
         return s if angle > 0 else -s
-
     vx = 0 if estop else to_speed(pitch) * limit // 100
     w = 0 if estop else int(to_speed(roll) * 0.7) * limit // 100
-    distance = round(110 + 95 * math.sin(t / 4))      # 假的前方距離 15～205 公分
+    distance = round(110 + 95 * math.sin(t / 4))
     blocked = distance < 20 and vx > 0
     if blocked:
         vx = 0
@@ -36,7 +27,6 @@ def fake_reading(t, estop, limit):
 
 
 def main():
-    """連上 Broker 並持續送假資料。"""
     import mqtt_config as cfg
     topics = build_topics(cfg.STUDENT_ID)
     control = {"estop": False, "limit": 100}
