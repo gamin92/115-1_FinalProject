@@ -1,18 +1,22 @@
 # MQTT Topic 規劃表
 
-Broker：`mqtt.clearsky.idv.tw:1883`（老師伺服器，TCP 不加密）。
-伺服器規定 topic 必須是 `學號/aita/esp32/名稱`，不符合的訊息會被伺服器丟掉。下表以 `D1234567` 代表學號。
+Broker：筆電上 Node-RED 的 **aedes** 節點（`node-red-contrib-aedes`），TCP/1883，不加密、不需帳密（只在自己的 Wi-Fi 內使用）。
+手套連 `筆電IP:1883`；電腦程式與 Node-RED 在同一台筆電，連 `localhost:1883`。
+
+Topic 沿用課堂格式 `學號/aita/esp32/名稱`。原本使用老師的 `mqtt.clearsky.idv.tw`，但實測只有 client ID = 學號的 publish 會被轉發，電腦和 Node-RED 送出的 `cmd` 都被丟掉，所以改成自架 Broker（詳見 README 第 3 節）。
 
 | Topic | 方向 | Payload 範例 | QoS | Retain | 說明 |
 | --- | --- | --- | --- | --- | --- |
-| `D1234567/aita/esp32/imu` | 手套 → Broker | `{"pitch":12.3,"roll":-4.1,"vx":40,"vy":0,"w":0,"estop":false,"limit":100,"car_ok":true,"dist":35,"blocked":false}` | 0 | 否 | 每 0.5 秒一筆遙測 |
-| `D1234567/aita/esp32/status` | 手套 → Broker | `online` / `offline` | 1 | 是 | 連上時發 online；`offline` 設為 LWT（遺囑） |
-| `D1234567/aita/esp32/event` | 手套 → Broker | `{"type":"estop"}` | 1 | 否 | estop、resume、limit、sensor_error、sensor_ok、car_lost、car_ok、obstacle、obstacle_clear |
-| `D1234567/aita/esp32/cmd` | Dashboard／電腦 → 手套 | `stop`、`go`、`limit:60`、`horn` | 1 | 否 | 遠端緊急停止、解除、限速、喇叭 |
+| `D1546896/aita/esp32/imu` | 手套 → Broker | `{"pitch":12.3,"roll":-4.1,"vx":40,"vy":0,"w":0,"estop":false,"limit":100,"car_ok":true,"dist":35,"blocked":false}` | 0 | 否 | 每 0.5 秒一筆遙測 |
+| `D1546896/aita/esp32/status` | 手套 → Broker | `online` / `offline` | 1 | 是 | 連上時發 online；`offline` 設為 LWT（遺囑） |
+| `D1546896/aita/esp32/event` | 手套 → Broker | `{"type":"estop"}` | 1 | 否 | estop、resume、limit、sensor_error、sensor_ok、car_lost、car_ok、obstacle、obstacle_clear |
+| `D1546896/aita/esp32/cmd` | Dashboard／電腦 → 手套 | `stop`、`go`、`limit:60`、`horn` | 1 | 否 | 遠端緊急停止、解除、限速、喇叭 |
 
-距離由車子量測，每 0.2 秒用 ESP-NOW 傳回手套（`CS,距離,是否擋住`），再由手套放進 imu 上傳；車子本身不連 MQTT，所以只需要一個裝置用學號當 client ID。
+距離由車子量測，每 0.2 秒用 ESP-NOW 傳回手套（`CS,距離,是否擋住`），再由手套放進 imu 上傳；車子本身不連 MQTT。
 
-Node-RED 另外用 `D1234567/aita/esp32/#` 萬用字元訂閱全部，方便除錯。
+client ID：手套 `D1546896`、電腦 `D1546896-pc`、Node-RED `D1546896-nodered`（不能重複，否則會互相踢下線）。
+
+Node-RED 另外用 `D1546896/aita/esp32/#` 萬用字元訂閱全部，方便除錯。
 
 ## 選擇理由
 
