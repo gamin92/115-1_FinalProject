@@ -7,6 +7,7 @@ REQUIRED_KEYS = ("pitch", "roll", "vx", "w")
 
 
 def parse_payload(raw):
+    """把 MQTT 收到的 JSON 轉成 dict，格式錯誤時回傳 None。"""
     try:
         if isinstance(raw, bytes):
             raw = raw.decode("utf-8")
@@ -28,6 +29,7 @@ def parse_payload(raw):
 
 
 def classify_tilt(pitch, roll, warning_deg=TILT_WARNING_DEG):
+    """依傾斜角度判斷狀態，回傳「停止」、「行駛」或「傾斜過大」。"""
     biggest = max(abs(pitch), abs(roll))
     if biggest >= warning_deg:
         return "傾斜過大"
@@ -38,6 +40,7 @@ def classify_tilt(pitch, roll, warning_deg=TILT_WARNING_DEG):
 
 
 def summarize(readings):
+    """計算一組資料的筆數、平均速度、最大傾角等統計值，回傳 dict。"""
     if not readings:
         return {"count": 0}
     speeds = []
@@ -68,6 +71,7 @@ def summarize(readings):
 
 
 def group_by_day(readings):
+    """把資料依日期分組，回傳「日期對應資料 list」的 dict。"""
     days = {}
     for r in readings:
         day = str(r["time"])[:10]
@@ -76,6 +80,7 @@ def group_by_day(readings):
 
 
 def format_summary(title, summary):
+    """把統計結果排成容易閱讀的文字並回傳。"""
     if summary.get("count", 0) == 0:
         return f"{title}：還沒有資料"
     return (

@@ -20,6 +20,7 @@ state = {"live": False, "online": "未知", "count": 0}
 
 
 def ask_int(prompt, low, high):
+    """請使用者輸入 low~high 之間的整數，輸入錯誤就重問，回傳該整數。"""
     while True:
         text = input(f"{prompt}（{low}~{high}）：").strip()
         try:
@@ -33,6 +34,7 @@ def ask_int(prompt, low, high):
 
 
 def on_imu(payload):
+    """收到手套的傾角資料時：解析、存成 CSV，監看中就印出來。"""
     reading = parse_payload(payload)
     if reading is None:
         print(f"⚠️ 收到看不懂的資料：{payload[:60]!r}")
@@ -49,6 +51,7 @@ def on_imu(payload):
 
 
 def on_status(payload):
+    """收到手套上線或離線的狀態時，更新狀態並記錄下來。"""
     text = payload.decode(errors="replace")
     if text != state["online"]:
         print(f"\n📡 手套狀態：{text}")
@@ -57,12 +60,14 @@ def on_status(payload):
 
 
 def on_event(payload):
+    """收到手套的事件（例如緊急停止）時，印出並記錄。"""
     text = payload.decode(errors="replace")
     print(f"\n🔔 事件：{text}")
     storage.save_event("event", text)
 
 
 def live_view(seconds):
+    """即時監看 seconds 秒，期間收到的資料會印在畫面上。"""
     print(f"即時監看 {seconds} 秒（Ctrl+C 提早結束）…")
     state["live"] = True
     try:
@@ -74,6 +79,7 @@ def live_view(seconds):
 
 
 def show_stats():
+    """印出今天、全部和每一天的統計結果。"""
     readings = storage.load_all_readings()
     today = time.strftime("%Y-%m-%d")
     days = group_by_day(readings)
@@ -86,6 +92,7 @@ def show_stats():
 
 
 def plot_daily():
+    """畫出每日平均速度與最大傾角的折線圖，回傳圖檔路徑。"""
     try:
         import matplotlib
         matplotlib.use("Agg")
@@ -120,6 +127,7 @@ def plot_daily():
 
 
 def connect():
+    """讀取設定並連上 Broker，回傳 (client, topics)；連不上時 client 為 None。"""
     try:
         import mqtt_config as cfg
     except ImportError:
@@ -136,6 +144,7 @@ def connect():
 
 
 def main():
+    """程式進入點：連線後重複顯示選單，直到使用者選 0 離開。"""
     from mqtt_client import send_command
 
     client, topics = connect()

@@ -4,6 +4,7 @@ import paho.mqtt.client as mqtt
 
 
 def build_topics(student_id):
+    """依學號組出四個 MQTT Topic，回傳 dict。"""
     base = f"{student_id}/aita/esp32"
     return {
         "imu": f"{base}/imu",
@@ -15,6 +16,7 @@ def build_topics(student_id):
 
 def connect_with_backoff(client, host, port, attempt=0, max_attempts=5,
                          base_delay=1.0, sleep=time.sleep):
+    """連線 Broker，失敗就用遞迴重試，每次等待時間加倍；回傳是否成功。"""
     if attempt >= max_attempts:
         print(f"✗ 已試 {max_attempts} 次仍連不上 {host}:{port}，改用離線模式")
         return False
@@ -31,6 +33,7 @@ def connect_with_backoff(client, host, port, attempt=0, max_attempts=5,
 
 
 def create_client(client_id, user, password, topics, on_imu, on_status, on_event):
+    """建立 MQTT client，設定帳密與連線、收訊息、斷線時要做的事。"""
     client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=client_id)
     if user:
         client.username_pw_set(user, password)
@@ -60,6 +63,7 @@ def create_client(client_id, user, password, topics, on_imu, on_status, on_event
 
 
 def send_command(client, topics, command):
+    """把指令（stop、go、limit、horn）發布到 cmd Topic，回傳是否送出。"""
     if client is None:
         print("目前是離線模式，無法送指令")
         return False
